@@ -12,6 +12,7 @@ dependencies = [
     "pydantic-settings",
     "python-dotenv",
     "sqlalchemy>=2.0.58",
+    "requests>=2.34.2",
 ]
 
 [dependency-groups]

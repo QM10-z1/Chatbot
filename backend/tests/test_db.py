@@ -1,4 +1,3 @@
-import pytest
 from app import store
 from app.core.config import get_settings
 

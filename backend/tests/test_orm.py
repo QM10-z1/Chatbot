@@ -1,6 +1,6 @@
 import pytest
 from app import store
-from app.models import Session, Message
+from app.models import Message
 
 def test_persistence_reconnect():
     """测试重新连接后数据依然在"""
