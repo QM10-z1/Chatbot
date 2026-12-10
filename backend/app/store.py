@@ -105,3 +105,20 @@ def search_messages(session_id: str, keyword: str) -> list[dict] | None:
         )
         results = db.execute(stmt).scalars().all()
         return [{"role": m.role, "content": m.content} for m in results]
+
+def rename_session(old_id: str, new_id: str) -> bool:
+    """重命名会话 ID。直接修改主键，因为设置了级联，消息表也会自动变。"""
+    with get_db() as db:
+        # 如果新名字已经存在了，或者旧名字根本不存在，直接返回 False
+        if db.get(Session, new_id) or not db.get(Session, old_id):
+            return False
+            
+        try:
+            # 使用 SQLAlchemy 的 update 语句直接改主键
+            from sqlalchemy import update
+            db.execute(update(Session).where(Session.session_id == old_id).values(session_id=new_id))
+            db.commit()
+            return True
+        except Exception as e:
+            db.rollback()
+            return False

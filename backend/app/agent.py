@@ -147,3 +147,21 @@ def run_agent(question: str, history: list[dict] | None = None, max_steps: int =
     })
     final = client.chat.completions.create(model=MODEL, messages=messages)
     return final.choices[0].message.content or "", steps, list(sources.values())
+
+
+def generate_session_title(first_message: str) -> str:
+    """根据用户的第一句话，让模型生成一个简短的会话标题"""
+    try:
+        response = client.chat.completions.create(
+            model=MODEL,
+            messages=[
+                {"role": "system", "content": "你是一个标题生成器。请根据用户的话，生成一个不超过 6 个字的简短标题，不要包含标点符号，直接输出标题内容。"},
+                {"role": "user", "content": first_message}
+            ],
+            max_tokens=10, # 标题很短，限制 token 节省资源
+            temperature=0.5,
+        )
+        return response.choices[0].message.content.strip()
+    except Exception:
+        # 如果生成失败，降级使用时间戳
+        return "新会话"

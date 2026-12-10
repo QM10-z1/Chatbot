@@ -14,3 +14,4 @@ class AgentResponse(BaseModel):
     reply: str
     steps: List[Dict[str, Any]]
     sources: List[AgentSource]
+    new_title: str | None = None  # <--- 加上这一行
