@@ -2,7 +2,6 @@ import pytest
 from fastapi.testclient import TestClient
 from app import store
 from app.main import app
-import app.llm as llm
 from app.core.config import get_settings
 
 @pytest.fixture(autouse=True)
