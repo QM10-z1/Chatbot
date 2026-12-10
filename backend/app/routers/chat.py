@@ -3,7 +3,7 @@ from fastapi.responses import StreamingResponse
 from app import store
 from app.llm import call_model, call_model_stream
 from app.schemas.chat import ChatRequest, ChatResponse
-
+from app.agent import generate_session_title 
 
 router = APIRouter(tags=["Chat"])
 
@@ -12,17 +12,29 @@ def chat(req: ChatRequest):
     if not req.message or req.message.strip() == "":
         raise HTTPException(status_code=400, detail="message 不能为空")
     
-    # 1. 获取历史（不含本次用户消息）
     history = store.get_or_create_session(req.session_id)
+    is_first_message = len(history) == 0
     
-    # 2. 构建发给模型的消息列表
+    new_title = None
+    final_id = req.session_id
+    
+    if is_first_message:
+        new_title = generate_session_title(req.message)
+        if new_title and new_title != req.session_id:
+            # 尝试数据库改名，如果成功，final_id 就是新名字
+            if store.rename_session(req.session_id, new_title):
+                final_id = new_title
+            else:
+                new_title = None # 改名失败（比如重名了），作废
+
     messages_for_model = history + [{"role": "user", "content": req.message}]
     reply = call_model(messages_for_model)
     
-    # 3. 事务：同时写入用户消息和AI回复
-    store.append_chat_turn(req.session_id, req.message, reply)
+    # 把对话存到【最终的 ID】下
+    store.append_chat_turn(final_id, req.message, reply)
     
-    return ChatResponse(session_id=req.session_id, reply=reply)
+    # 返回给前端
+    return ChatResponse(session_id=final_id, reply=reply, new_title=new_title)
 
 @router.post("/chat/stream")
 def chat_stream(req: ChatRequest):

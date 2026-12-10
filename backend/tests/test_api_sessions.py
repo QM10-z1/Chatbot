@@ -1,18 +1,22 @@
 def test_list_sessions_and_messages(client):
-    client.post("/chat", json={"session_id": "u1", "message": "hi"})
+    res = client.post("/chat", json={"session_id": "u1", "message": "hi"})
+    new_id = res.json()["session_id"]
+    
     sessions = client.get("/sessions").json()["sessions"]
-    assert "u1" in sessions
+    assert new_id in sessions
 
-    msgs = client.get("/sessions/u1/messages").json()["messages"]
+    msgs = client.get(f"/sessions/{new_id}/messages").json()["messages"]
     assert len(msgs) == 2
 
 
 def test_delete_clears_history(client):
-    client.post("/chat", json={"session_id": "u1", "message": "hi"})
-    d = client.delete("/sessions/u1")
+    res = client.post("/chat", json={"session_id": "u1", "message": "hi"})
+    new_id = res.json()["session_id"]
+    
+    d = client.delete(f"/sessions/{new_id}")
     assert d.status_code == 200
 
-    r = client.get("/sessions/u1/messages")
+    r = client.get(f"/sessions/{new_id}/messages")
     assert r.status_code == 404
 
 
