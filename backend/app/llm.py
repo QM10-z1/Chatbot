@@ -21,6 +21,7 @@ def call_model(messages: list[dict]) -> str:
         model=settings.model,
         messages=messages,
         temperature=settings.temperature,
+        timeout=30,
     )
     return resp.choices[0].message.content or ""
 
@@ -34,6 +35,7 @@ def call_model_stream(messages: list[dict]) -> Iterable[str]:
         messages=messages,
         temperature=settings.temperature,
         stream=True,
+        timeout=30,
     )
     for chunk in stream:
         delta = chunk.choices[0].delta

@@ -20,22 +20,6 @@ export const useChatStore = defineStore('chat', () => {
     try {
       const data = await api.listSessions()
       sessions.value = (data.sessions || []).map((id) => ({ id }))
-      if (!activeId.value && sessions.value[0]) activeId.value = sessions.value[0].id
-    } catch (e) {
-      error.value = e.message
-    }
-  }
-
-  async function loadSessions() {
-    try {
-      const data = await api.listSessions()
-      // 过滤掉之前测试留下的 user_xxx 垃圾数据
-      const validSessions = (data.sessions || [])
-        .filter(id => !id.startsWith('user_'))
-        .map(id => ({ id }))
-        
-      sessions.value = validSessions
-      
       if (!activeId.value && sessions.value[0]) {
         activeId.value = sessions.value[0].id
       }
@@ -95,7 +79,7 @@ export const useChatStore = defineStore('chat', () => {
     sources.value = []
     
     try {
-      // 【核心判断】如果是第一句话（需要改名），或者是 Agent 模式（需要多轮思考），走阻塞式
+      // 首条消息（可能触发自动改名）或 Agent 模式（多轮工具调用）走阻塞接口
       if (useAgent || isFirstMessage) {
         let data
         if (useAgent) {
@@ -106,13 +90,17 @@ export const useChatStore = defineStore('chat', () => {
           data = await api.chat(id, text)
         }
         
-        // 强制更新气泡
         messages.value[assistantIndex] = { role: 'assistant', content: data.reply }
-        
-        // 处理自动改名
-        if (data.new_title) {
-          activeId.value = data.new_title
-          window.history.replaceState({}, '', `/chat/${data.new_title}`)
+
+        // 以服务端返回的 session_id 为准（自动标题可能已经改了会话 ID）
+        const finalId = data.session_id || id
+        if (finalId !== id) {
+          activeId.value = finalId
+          window.history.replaceState(
+            {},
+            '',
+            `/chat/${encodeURIComponent(finalId)}`,
+          )
           await loadSessions() // 刷新左侧列表
         }
       } else {

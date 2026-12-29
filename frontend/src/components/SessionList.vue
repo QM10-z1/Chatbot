@@ -29,8 +29,8 @@ function select(id) {
 }
 
 function newSession() {
-  // 直接生成一个临时的 ID，不需要用户输入
-  const id = 'user_' + Date.now()
+  // 生成一个临时 ID；首条消息发送后由后端决定最终会话 ID
+  const id = crypto.randomUUID()
   chat.createSession(id)
   router.push({ name: 'chat', params: { sessionId: id } })
 }

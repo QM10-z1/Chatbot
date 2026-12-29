@@ -1,5 +1,7 @@
 from app import store
 from app.core.config import get_settings
+from sqlalchemy.orm import sessionmaker
+
 
 def test_db_persistence(tmp_path, monkeypatch):
     """测试重新打开数据库连接后，旧会话和消息仍能读取"""
@@ -7,10 +9,7 @@ def test_db_persistence(tmp_path, monkeypatch):
     monkeypatch.setenv("CHATBOT_DB_URL", f"sqlite:///{db_file}")
     get_settings.cache_clear()
 
-    # 重新初始化引擎，确保使用了刚刚设置的临时数据库
-    from sqlalchemy import create_engine
-    from sqlalchemy.orm import sessionmaker
-    test_engine = create_engine(f"sqlite:///{db_file}", connect_args={"check_same_thread": False})
+    test_engine = store.build_engine(f"sqlite:///{db_file}")
     store.engine = test_engine
     store.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
     store.init_db()
@@ -37,3 +36,9 @@ def test_db_persistence(tmp_path, monkeypatch):
     assert messages_u2[0]["content"] == "你好"
 
     get_settings.cache_clear()
+
+
+def test_sqlite_foreign_keys_enabled():
+    """SQLite 连接应显式开启外键，保证 ON DELETE CASCADE 生效"""
+    with store.get_db() as db:
+        assert db.connection().exec_driver_sql("PRAGMA foreign_keys").scalar() == 1

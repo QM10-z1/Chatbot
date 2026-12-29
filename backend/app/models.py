@@ -12,9 +12,9 @@ class Session(Base):
     session_id: Mapped[str] = mapped_column(String, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
 
-    # 定义一对多关系，cascade="all, delete-orphan" 保证删除会话时级联删除消息
+    # cascade="all, delete-orphan"：删除会话时由 ORM 一并删除消息
     messages: Mapped[List["Message"]] = relationship(
-        back_populates="session", cascade="all, delete-orphan", passive_deletes=True
+        back_populates="session", cascade="all, delete-orphan"
     )
 
 class Message(Base):
