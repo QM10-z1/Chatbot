@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_BASE || '/api'
+const BASE = import.meta.env.VITE_API_BASE ?? (import.meta.env.DEV ? '/api' : '')
 
 async function request(path, options = {}) {
   const res = await fetch(`${BASE}${path}`, {
@@ -40,7 +40,6 @@ export const api = {
 
 // 追加在 export const api = { ... } 的下面或者里面
 export async function streamChat({ sessionId, message, onDelta }) {
-  const BASE = import.meta.env.VITE_API_BASE || '/api'
   const res = await fetch(`${BASE}/chat/stream`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

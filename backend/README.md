@@ -1,8 +1,8 @@
 # Chatbot FastAPI 服务
 
-这是一个基于 FastAPI 和 OpenAI 兼容接口（如 DeepSeek）的对话机器人。支持通过 HTTP 进行普通对话、流式输出、会话管理以及英语纠错学习功能。
+这是一个基于 FastAPI 和 OpenAI 兼容接口（如 DeepSeek）的对话机器人。后端支持普通对话、流式输出、会话管理、Agent 联网搜索和英语纠错；前端是 Vue 3 + Vue Router + Pinia 的单页应用，会话数据使用 SQLite + SQLAlchemy ORM 持久化。
 
-**（本次更新）**：新增了纯 HTML 网页聊天界面，并将会话数据从内存迁移至 **SQLite 数据库**，实现数据持久化。
+**当前版本**：新增 Agent 工具循环（`search_web`）和 Vue 3 前端；FastAPI 会在 `frontend/dist` 存在时托管构建产物，并为 `/chat/:sessionId` 等前端路由提供 fallback。
 
 ## 环境准备与启动
 
@@ -26,9 +26,17 @@
    uv run uvicorn app.main:app --reload
    ```
 
-4. **访问网页聊天界面**：启动服务后，打开浏览器访问 [http://127.0.0.1:8000](http://127.0.0.1:8000)，即可使用纯 HTML 聊天页面。
+4. **开发态启动前端**：
+   ```bash
+   cd ../frontend
+   npm install
+   npm run dev
+   ```
+   打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)，Vite 会把 `/api` 代理到 8000。
 
-5. **查看 API 文档**：如果需要调试接口，访问 [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)。
+5. **生产态**：先执行 `cd frontend && npm run build`，再启动后端。FastAPI 会托管 `frontend/dist`，访问 [http://127.0.0.1:8000](http://127.0.0.1:8000)；刷新 `/chat/...` 不再 404。
+
+6. **查看 API 文档**：如果需要调试接口，访问 [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)。
 ---
 
 ## 主要接口说明
@@ -68,13 +76,16 @@ curl -X POST http://127.0.0.1:8000/study/correct \
   -d '{"text":"He go to school yesterday."}'
 ```
 
-### 5. 网页聊天界面 `GET /`
-由 FastAPI 的 `StaticFiles` 托管在根路径 `/`。页面通过原生 JavaScript 的 `fetch` 调用上述接口，实现消息发送、历史加载、会话切换与清空功能。
+### 5. Agent 对话 `POST /agent`
+请求体与普通对话相同：`{"session_id": "...", "message": "..."}`。返回 `reply`、`steps`（搜索步骤）、`sources`（来源链接）和 `new_title`。Agent 最多进行 5 轮工具调用；搜索失败会降级为直接回答。
+
+### 6. Vue 前端
+`frontend/` 是 Vue 3 SPA。开发态通过 5173 + `/api` 代理联调；生产态由 FastAPI 托管 `frontend/dist`，支持 `/chat/:sessionId` 深链刷新。
 
 
 ## 单元测试
 
-本项目包含 3 组离线单元测试。测试过程通过 mock 模型客户端实现，**不需要联网，也不需要真实 API Key**。数据库测试使用临时的 SQLite 内存库或临时文件，**不读取本地 `.env` 也不污染真实 `chat.db`**。
+本项目包含 24 条离线单元测试。测试过程通过 mock 模型实现，**不需要联网，也不需要真实 API Key**（`tests/conftest.py` 会设置测试用占位 Key）。数据库测试使用临时 SQLite 文件，**不依赖本地 `.env` 中的真实 Key，也不污染真实 `chat.db`**。
 
 运行测试：
 ```bash

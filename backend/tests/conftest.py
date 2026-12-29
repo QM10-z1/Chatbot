@@ -1,35 +1,41 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import sessionmaker
+
+# 测试不读取真实 Key；必须在导入 app 之前设置，满足 Settings 的必填校验
+os.environ.setdefault("CHATBOT_API_KEY", "test-key")
+
 from app import store
-from app.main import app
 from app.core.config import get_settings
+from app.main import app
+import app.services.session as session_service
+
 
 @pytest.fixture(autouse=True)
 def clean_store(monkeypatch, tmp_path):
-    # 使用 pytest 提供的临时路径生成临时数据库
     db_file = tmp_path / "test.db"
     monkeypatch.setenv("CHATBOT_DB_URL", f"sqlite:///{db_file}")
     get_settings.cache_clear()
-    
-    # 重新初始化引擎和建表
-    from sqlalchemy import create_engine
-    from sqlalchemy.orm import sessionmaker
+
     from app.models import Base
-    
-    test_engine = create_engine(f"sqlite:///{db_file}", connect_args={"check_same_thread": False})
+
+    test_engine = store.build_engine(f"sqlite:///{db_file}")
     Base.metadata.create_all(bind=test_engine)
-    
-    # 修改 store 里的引擎和 SessionLocal 指向测试库
+
     store.engine = test_engine
     store.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
-    
+
     yield
-    
+
     get_settings.cache_clear()
+
 
 @pytest.fixture
 def client():
     return TestClient(app)
+
 
 @pytest.fixture(autouse=True)
 def fake_model(monkeypatch):
@@ -42,6 +48,10 @@ def fake_model(monkeypatch):
         for ch in f"echo:{last_user['content']}":
             yield ch
 
+    def fake_generate_title(first_message):
+        return "标题" + first_message[:4]
+
     monkeypatch.setattr("app.routers.chat.call_model", fake_call_model)
     monkeypatch.setattr("app.routers.chat.call_model_stream", fake_call_model_stream)
     monkeypatch.setattr("app.routers.study.call_model", fake_call_model)
+    monkeypatch.setattr(session_service, "generate_session_title", fake_generate_title)

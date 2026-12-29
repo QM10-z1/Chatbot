@@ -1,16 +1,29 @@
 from contextlib import contextmanager
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import sessionmaker
 from app.core.config import get_settings
 from app.models import Base, Session, Message
+from sqlalchemy import update
+
+def build_engine(db_url: str):
+    """创建引擎；SQLite 额外开启外键约束，保证级联删除生效。"""
+    connect_args = {"check_same_thread": False} if db_url.startswith("sqlite") else {}
+    engine = create_engine(db_url, connect_args=connect_args)
+
+    if db_url.startswith("sqlite"):
+        @event.listens_for(engine, "connect")
+        def _enable_foreign_keys(dbapi_connection, _connection_record):
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
+
+    return engine
+
 
 # 初始化引擎
 settings = get_settings()
 db_url = settings.db_url
-
-# SQLite 需要 check_same_thread=False 才能在 FastAPI 的多线程下使用
-connect_args = {"check_same_thread": False} if db_url.startswith("sqlite") else {}
-engine = create_engine(db_url, connect_args=connect_args)
+engine = build_engine(db_url)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 def init_db():
@@ -115,7 +128,6 @@ def rename_session(old_id: str, new_id: str) -> bool:
             
         try:
             # 使用 SQLAlchemy 的 update 语句直接改主键
-            from sqlalchemy import update
             db.execute(update(Session).where(Session.session_id == old_id).values(session_id=new_id))
             db.commit()
             return True

@@ -26,3 +26,12 @@ def test_transaction_rollback():
     # 断言数据库里没有留下 "fail" 这条半截消息
     messages = store.get_messages("u1")
     assert len(messages) == 2 # 依然只有之前的那2条
+
+
+def test_delete_session_cascades_messages():
+    """删除会话时应同时删除其消息，不能留下孤儿行"""
+    store.append_chat_turn("cascade", "hello", "hi")
+    assert store.delete_session("cascade") is True
+
+    with store.get_db() as db:
+        assert db.query(Message).filter(Message.session_id == "cascade").count() == 0
